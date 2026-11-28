@@ -1,9 +1,11 @@
 // ==UserScript==
-// @name         BOSS直聘 · 昨日会话复聊
+// @name         BOSS直聘 · 会话复聊助手
+// @name:en      BOSS Zhipin - Conversation Rechat Helper
 // @namespace    https://github.com/Zzzz041229/boss-rechat-helper
 // @version      {{VERSION}}
-// @description  在消息页按时间范围（今天/昨天/指定日期如 11月27日）收集会话，按消息预览关键词筛选，自动填入复聊内容并点击发送，逐个切换
-// @author       WorkBuddy
+// @description  BOSS直聘消息页：按「今天 / 昨天 / 指定日期（如 11月27日）」自动下滑收集会话，用消息预览关键词筛选，逐个点开填入复聊内容并发送。
+// @description:en Collect conversations on the BOSS Zhipin chat page by date and message keyword, then send a preset follow-up message one by one.
+// @author       Zzzz041229
 // @license      MIT
 // @icon         https://www.zhipin.com/favicon.ico
 // @homepageURL  https://github.com/Zzzz041229/boss-rechat-helper
@@ -13,4 +15,6 @@
 // @match        https://www.zhipin.com/web/chat*
 // @grant        none
 // @run-at       document-idle
+// @compatible   chrome
+// @compatible   edge
 // ==/UserScript==
