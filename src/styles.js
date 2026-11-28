@@ -33,7 +33,7 @@ var CSS = [
   '#' + PANEL_ID + ' #wb-rc-stop{background:#fff;border-color:#ff7875;color:#d4380d;}',
   '#' + PANEL_ID + ' #wb-rc-stop:hover:not(:disabled){background:#fff1f0;}',
   '#' + PANEL_ID + ' .wb-rc-status{margin-top:8px;color:#475467;font-size:11px;}',
-  '#' + PANEL_ID + ' .wb-rc-log{margin-top:6px;height:132px;overflow:auto;background:#fafbfc;border:1px solid #eef0f3;',
+  '#' + PANEL_ID + ' .wb-rc-log{margin-top:6px;height:190px;overflow:auto;background:#fafbfc;border:1px solid #eef0f3;',
   'border-radius:6px;padding:6px;font:11px/1.5 Consolas,Menlo,monospace;color:#475467;white-space:pre-wrap;word-break:break-all;}',
   '#' + PANEL_ID + ' .wb-rc-log .wb-rc-line{padding:0 0 1px;}',
   '#' + PANEL_ID + ' .wb-rc-tip{margin-top:6px;color:#98a2b3;font-size:10.5px;line-height:1.45;}',

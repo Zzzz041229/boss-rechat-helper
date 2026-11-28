@@ -39,9 +39,12 @@ function detectList() {
 
   var kws = splitKeywords(state.cfg.previewInclude);
   var hit = 0;
-  rows.slice(0, 15).forEach(function (r, i) {
+  var miss = {};
+  var shown = Math.min(Math.max(1, state.cfg.maxShow || 60), rows.length);
+  rows.slice(0, shown).forEach(function (r, i) {
     var m = matchRow(r, state.cfg);
     if (m.ok) hit++;
+    else miss[m.reason] = (miss[m.reason] || 0) + 1;
     log('  #' + (i + 1) + ' ' + r.name + ' ｜时间=' + (r.time || '-') +
       ' ｜消息=' + (r.preview || '-').slice(0, 34) +
       ' ｜' + (m.ok ? '✅命中' : '✖' + m.reason));
@@ -50,8 +53,12 @@ function detectList() {
       log('      ↳ 关键词归一化：「' + kws.map(function (k) { return loose(k); }).join(' / ') + '」');
     }
   });
-  if (rows.length > 15) log('  …其余 ' + (rows.length - 15) + ' 个未展示');
-  log('前 ' + Math.min(15, rows.length) + ' 个中命中 ' + hit + ' 个');
+  if (rows.length > shown) {
+    log('  …其余 ' + (rows.length - shown) + ' 个未展示（「最多显示」当前为 ' + state.cfg.maxShow + '，调大即可全部列出）');
+  }
+  log('展示 ' + shown + ' 个中命中 ' + hit + ' 个');
+  var mk = Object.keys(miss).sort(function (a, b) { return miss[b] - miss[a]; });
+  if (mk.length) log('未命中分类：' + mk.map(function (k) { return k + ' ' + miss[k]; }).join('，'));
 }
 
 async function runRechat() {
