@@ -8,6 +8,21 @@ function condSummary() {
     ' ｜最多发送=' + cfg.maxSend;
 }
 
+// 时间分布 + 覆盖范围，用来判断列表到底滑到了哪一天
+function logCoverage(rows) {
+  if (!rows.length) return '';
+  var tally = {};
+  rows.forEach(function (r) { var k = r.time || '无时间'; tally[k] = (tally[k] || 0) + 1; });
+  var list = Object.keys(tally).map(function (k) {
+    var d = parseTimeDate(k);
+    return { k: k, n: tally[k], t: d ? d.getTime() : -1 };
+  }).sort(function (a, b) { return b.t - a.t; });
+  log('时间分布：' + list.map(function (x) { return x.k + '×' + x.n; }).join('，'));
+  if (!list.length) return '';
+  log('列表覆盖：最新「' + list[0].k + '」→ 最旧「' + list[list.length - 1].k + '」');
+  return list[list.length - 1].k;
+}
+
 async function detectList() {
   if (state.running) { log('正在执行中，先停止再检测'); return; }
   readInputs();
@@ -15,11 +30,11 @@ async function detectList() {
   log('当前地址：' + location.href);
   log('当前条件：' + condSummary());
   var root = getListRoot();
-  log('会话列表根节点：' + (root ? ('已找到 (' + (root.className || root.tagName) + ')') : '未找到，将退化为整页识别'));
+  log('会话列表根节点：' + (root ? ('已找到 (' + shortClass(root) + ')') : '未找到，将退化为整页识别'));
 
   var rows;
   if (state.cfg.autoScroll) {
-    log('开始下滑收集全部会话…');
+    log('开始下滑收集全部会话（一直滑到列表底部）…');
     rows = await scanAllRows();
   } else {
     rows = collectRows();
@@ -30,14 +45,7 @@ async function detectList() {
     var noTime = rows.filter(function (r) { return !r.time; }).length;
     log('其中无时间标记：' + noTime + ' 个' + (noTime ? '（不会被处理）' : ''));
     log('首个会话解析原文：' + rows[0].raw.slice(0, 110));
-    var tally = {};
-    rows.forEach(function (r) { var k = r.time || '无时间'; tally[k] = (tally[k] || 0) + 1; });
-    var tl = Object.keys(tally).map(function (k) {
-      var d = parseTimeDate(k);
-      return { k: k, n: tally[k], t: d ? d.getTime() : -1 };
-    }).sort(function (a, b) { return b.t - a.t; });
-    log('时间分布：' + tl.map(function (x) { return x.k + '×' + x.n; }).join('，'));
-    if (tl.length) log('列表覆盖：最新「' + tl[0].k + '」→ 最旧「' + tl[tl.length - 1].k + '」');
+    logCoverage(rows);
   }
 
   var input = getChatInput();
@@ -67,8 +75,14 @@ async function detectList() {
   log('展示 ' + shown + ' 个中命中 ' + hit + ' 个');
   var mk = Object.keys(miss).sort(function (a, b) { return miss[b] - miss[a]; });
   if (mk.length) log('未命中分类：' + mk.map(function (k) { return k + ' ' + miss[k]; }).join('，'));
+  if (!hit) log('提示：点「诊断滚动」可以看到列表到底滑到了哪里、滚动层是否响应。');
 }
 
+/**
+ * 主流程（按你说的两步走）：
+ *   1. 先把左侧列表一路下滑到底，把全部会话信息收集下来
+ *   2. 再从顶部往下滑，滑到符合条件的会话就发，发完继续往下，直到发够/到底
+ */
 async function runRechat() {
   if (state.running) return;
   readInputs();
@@ -96,7 +110,8 @@ async function runRechat() {
   state.skipped = 0;
   updateUI();
 
-  log('开始扫描会话列表：' + condSummary());
+  // ===== 第 1 步：全量下滑收集 =====
+  log('① 开始下滑收集全部会话：' + condSummary());
   var rows;
   try {
     rows = await scanAllRows();
@@ -108,6 +123,7 @@ async function runRechat() {
   }
   if (state.abort) { finish('已停止'); return; }
 
+  state.scanned = rows.length;
   var targets = [];
   var reasons = {};
   for (var i = 0; i < rows.length; i++) {
@@ -117,33 +133,18 @@ async function runRechat() {
   }
   state.matched = targets.length;
   updateUI();
-  log('扫描完成：共 ' + rows.length + ' 个会话，符合条件 ' + targets.length + ' 个');
+  log('① 收集完成：共 ' + rows.length + ' 个会话，符合条件 ' + targets.length + ' 个');
   var rejKeys = Object.keys(reasons).sort(function (a, b) { return reasons[b] - reasons[a]; });
   if (rejKeys.length) {
     log('未命中原因：' + rejKeys.slice(0, 6).map(function (k) { return k + ' ' + reasons[k]; }).join('，'));
   }
-
-  // 时间分布：能直接看出列表覆盖到哪一天
-  var oldestLabel = '';
-  if (rows.length) {
-    var tally = {};
-    rows.forEach(function (r) { var k = r.time || '无时间'; tally[k] = (tally[k] || 0) + 1; });
-    var list = Object.keys(tally).map(function (k) {
-      var d = parseTimeDate(k);
-      return { k: k, n: tally[k], t: d ? d.getTime() : -1 };
-    }).sort(function (a, b) { return b.t - a.t; });
-    log('时间分布：' + list.map(function (x) { return x.k + '×' + x.n; }).join('，'));
-    if (list.length) {
-      oldestLabel = list[list.length - 1].k;
-      log('列表覆盖：最新「' + list[0].k + '」→ 最旧「' + oldestLabel + '」');
-    }
-  }
+  var oldestLabel = logCoverage(rows);
 
   if (!targets.length) {
     if (cfg.timeScope === 'date' || cfg.timeScope === 'dateAndBefore') {
       log('结论：这 ' + rows.length + ' 个会话里没有「' + scopeLabel(cfg.timeScope, cfg.timeDates) + '」的记录' +
         (oldestLabel ? '，列表最旧只到「' + oldestLabel + '」' : ''));
-      log('如果确定那天有聊天记录，说明列表还没加载到那么早：先确认左侧能手动滑到那一天，再点开始（脚本会同样往下滑）');
+      log('如果确定那天有聊天记录，说明列表还没加载到那么早：先手动在左侧滑到那一天试试，能滑到就说明脚本也能。');
     } else {
       log('提示：可先把「消息含」清空再跑一次，确认是关键词问题还是时间问题');
     }
@@ -163,18 +164,30 @@ async function runRechat() {
     return;
   }
 
+  // ===== 第 2 步：从顶部往下滑，逐个发送 =====
   var cap = Math.min(cfg.maxSend, targets.length);
-  log('开始复聊：计划发送 ' + cap + ' 个，间隔 ' + cfg.minDelay + '-' + cfg.maxDelay + 'ms');
+  log('② 回到列表顶部，开始下滑发送：计划 ' + cap + ' 个，间隔 ' + cfg.minDelay + '-' + cfg.maxDelay + 'ms');
+  await gotoTop();
 
+  var sentKeys = {};
   var sentIndex = 0;
-  for (var t = 0; t < cap; t++) {
+  for (var t = 0; t < targets.length; t++) {
     if (state.abort) break;
+    if (state.sent >= cap) break;
     var target = targets[t];
+    if (sentKeys[target.fp]) continue;
+
+    log('下滑查找（' + (t + 1) + '/' + targets.length + '）：' + target.name + '｜' + (target.time || '-'));
     var el = await findRowElement(target);
-    if (!el) { state.skipped++; log('未找到会话行，跳过：' + target.name); updateUI(); continue; }
+    if (!el) {
+      state.skipped++;
+      log('滑到底也没找到这一行，跳过：' + target.name);
+      updateUI();
+      continue;
+    }
 
     try { el.scrollIntoView({ block: 'center' }); } catch (e) {}
-    await sleep(200);
+    await sleep(240);
     realClick(el);
 
     var switched = await waitForChat(target.name, el, 10000);
@@ -200,9 +213,10 @@ async function runRechat() {
 
     state.sent++;
     sentIndex++;
+    sentKeys[target.fp] = 1;
     log('已发送 ' + state.sent + '/' + cap + '：' + target.name + '（' + (target.time || '-') + '）');
     updateUI();
-    await sleep(randDelay());
+    if (state.sent < cap) await sleep(randDelay());
   }
 
   finish(state.abort ? '已停止' : '全部完成');

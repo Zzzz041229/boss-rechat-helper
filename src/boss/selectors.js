@@ -5,7 +5,10 @@ var SEL = {
     '.chat-user-list',
     '.conversation-list',
     '[class*="user-list"]',
-    '[class*="conversation-list"]'
+    '[class*="userList"]',
+    '[class*="conversation-list"]',
+    '[class*="chat-user"]',
+    '[class*="chatUser"]'
   ],
   // 输入框候选
   inputs: [

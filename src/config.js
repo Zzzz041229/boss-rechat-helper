@@ -1,4 +1,4 @@
-var VERSION = '1.1.3';
+var VERSION = '1.2.0';
 var STORE_KEY = 'wb_rechat_cfg_v1';
 var PANEL_ID = 'wb-rechat-panel';
 // 配置结构版本：升级时用来纠正老配置里的默认值

@@ -49,7 +49,7 @@ function panelHTML() {
       '<div class="wb-rc-sec">执行设置</div>' +
       '<div class="wb-rc-row"><label>最多发送</label><input id="wb-rc-max" type="number" min="1" max="999" step="1"></div>' +
       '<div class="wb-rc-row"><label>最多显示</label><input id="wb-rc-mshow" type="number" min="1" max="9999" step="1"></div>' +
-      '<div class="wb-rc-hint">默认 999＝全部列出；日志太长时可调小。</div>' +
+      '<div class="wb-rc-hint">「最多显示」只决定日志里列多少条，<b>不影响能扫到多早</b>；扫描范围总是整份列表滑到底。</div>' +
       '<div class="wb-rc-row"><label>间隔(ms)</label><input id="wb-rc-min" type="number" min="1000" max="600000" step="500">' +
         '<span>~</span><input id="wb-rc-maxd" type="number" min="1000" max="600000" step="500"></div>' +
       '<label class="wb-rc-chk"><input type="checkbox" id="wb-rc-scroll"> 自动滚动列表以收集全部会话</label>' +
@@ -63,12 +63,13 @@ function panelHTML() {
 
       '<div class="wb-rc-btns">' +
         '<button id="wb-rc-detect" type="button">检测列表</button>' +
+        '<button id="wb-rc-diag" type="button">诊断滚动</button>' +
         '<button id="wb-rc-start" type="button">开始复聊</button>' +
         '<button id="wb-rc-stop" type="button" disabled>停止</button>' +
       '</div>' +
       '<div class="wb-rc-status" id="wb-rc-status">已扫描 0 · 符合 0 · 已发 0</div>' +
       '<div class="wb-rc-log" id="wb-rc-log"></div>' +
-      '<div class="wb-rc-tip">只看时间 + 名字下面第二行（消息预览），关键词写其中一小段就能命中，空格差异忽略；不修改会话数据、不上传内容，配置只存本机。</div>' +
+      '<div class="wb-rc-tip">流程：先把左侧列表一路下滑到底收集全部会话 → 再从顶部往下滑，滑到符合条件的人就发。只看时间 + 名字下面第二行（消息预览），关键词写其中一小段就能命中，空格差异忽略；不修改会话数据、不上传内容，配置只存本机。</div>' +
     '</div>';
 }
 
@@ -187,6 +188,7 @@ function buildPanel() {
   });
   makeDraggable(panel);
   document.getElementById('wb-rc-detect').addEventListener('click', detectList);
+  document.getElementById('wb-rc-diag').addEventListener('click', diagScroll);
   document.getElementById('wb-rc-start').addEventListener('click', function () {
     if (state.running) return;
     runRechat();

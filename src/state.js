@@ -5,7 +5,11 @@ var state = {
   scanned: 0,
   matched: 0,
   sent: 0,
-  skipped: 0
+  skipped: 0,
+  // 滚动层缓存
+  _container: null,
+  containerReady: false,
+  containerFrom: ''
 };
 
 function sleep(ms) {
