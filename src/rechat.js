@@ -40,13 +40,13 @@ function detectList() {
   var kws = splitKeywords(state.cfg.previewInclude);
   var hit = 0;
   var miss = {};
-  var shown = Math.min(Math.max(1, state.cfg.maxShow || 60), rows.length);
+  var shown = Math.min(Math.max(1, state.cfg.maxShow || 999), rows.length);
   rows.slice(0, shown).forEach(function (r, i) {
     var m = matchRow(r, state.cfg);
     if (m.ok) hit++;
     else miss[m.reason] = (miss[m.reason] || 0) + 1;
     log('  #' + (i + 1) + ' ' + r.name + ' ｜时间=' + (r.time || '-') +
-      ' ｜消息=' + (r.preview || '-').slice(0, 34) +
+      ' ｜消息=' + (r.preview || '-') +
       ' ｜' + (m.ok ? '✅命中' : '✖' + m.reason));
     if (!m.ok && m.reason === '消息未命中' && kws.length) {
       log('      ↳ 实际比对文本：「' + loose(r.preview).slice(0, 46) + '」');
@@ -128,7 +128,7 @@ async function runRechat() {
   if (cfg.previewOnly) {
     var show = Math.min(cfg.maxShow, targets.length);
     targets.slice(0, show).forEach(function (t, idx) {
-      log('  ' + (idx + 1) + '. ' + t.name + ' ｜' + (t.time || '-') + ' ｜' + (t.preview || '-').slice(0, 34));
+      log('  ' + (idx + 1) + '. ' + t.name + ' ｜' + (t.time || '-') + ' ｜' + (t.preview || '-'));
     });
     if (targets.length > show) {
       log('  …其余 ' + (targets.length - show) + ' 个未显示（“最多显示”当前为 ' + cfg.maxShow + '，可调大）');

@@ -1,6 +1,8 @@
-var VERSION = '1.1.1';
+var VERSION = '1.1.2';
 var STORE_KEY = 'wb_rechat_cfg_v1';
 var PANEL_ID = 'wb-rechat-panel';
+// 配置结构版本：升级时用来纠正老配置里的默认值
+var CFG_VER = 2;
 
 var DEFAULTS = {
   // today | yesterday | yesterdayAndBefore | date | dateAndBefore | all
@@ -12,7 +14,9 @@ var DEFAULTS = {
   messages: '',
   rotate: true,
   maxSend: 50,
-  maxShow: 60,
+  // 日志里最多列多少条；999＝基本等于全部
+  maxShow: 999,
+  cfgVer: CFG_VER,
   minDelay: 3500,
   maxDelay: 7000,
   autoScroll: true,
@@ -28,15 +32,22 @@ function loadCfg() {
   for (k in DEFAULTS) {
     if (Object.prototype.hasOwnProperty.call(DEFAULTS, k)) cfg[k] = DEFAULTS[k];
   }
+  var savedVer = 0;
   try {
     var raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       var saved = JSON.parse(raw);
+      savedVer = Number(saved.cfgVer) || 0;
       for (k in saved) {
         if (Object.prototype.hasOwnProperty.call(cfg, k)) cfg[k] = saved[k];
       }
     }
   } catch (e) {}
+  // 老配置（1.1.0/1.1.1 存过 maxShow=60）升级成“全部展示”
+  if (savedVer < CFG_VER) {
+    cfg.maxShow = DEFAULTS.maxShow;
+    cfg.cfgVer = CFG_VER;
+  }
   return cfg;
 }
 

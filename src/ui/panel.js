@@ -48,7 +48,8 @@ function panelHTML() {
 
       '<div class="wb-rc-sec">执行设置</div>' +
       '<div class="wb-rc-row"><label>最多发送</label><input id="wb-rc-max" type="number" min="1" max="999" step="1"></div>' +
-      '<div class="wb-rc-row"><label>最多显示</label><input id="wb-rc-mshow" type="number" min="1" max="999" step="1"></div>' +
+      '<div class="wb-rc-row"><label>最多显示</label><input id="wb-rc-mshow" type="number" min="1" max="9999" step="1"></div>' +
+      '<div class="wb-rc-hint">默认 999＝全部列出；日志太长时可调小。</div>' +
       '<div class="wb-rc-row"><label>间隔(ms)</label><input id="wb-rc-min" type="number" min="1000" max="600000" step="500">' +
         '<span>~</span><input id="wb-rc-maxd" type="number" min="1000" max="600000" step="500"></div>' +
       '<label class="wb-rc-chk"><input type="checkbox" id="wb-rc-scroll"> 自动滚动列表以收集全部会话</label>' +
@@ -97,7 +98,7 @@ function readInputs() {
   if (g('wb-rc-msgs')) cfg.messages = g('wb-rc-msgs').value;
   if (g('wb-rc-rotate')) cfg.rotate = !!g('wb-rc-rotate').checked;
   if (g('wb-rc-max')) cfg.maxSend = clampInt(g('wb-rc-max').value, 1, 999, DEFAULTS.maxSend);
-  if (g('wb-rc-mshow')) cfg.maxShow = clampInt(g('wb-rc-mshow').value, 1, 999, DEFAULTS.maxShow);
+  if (g('wb-rc-mshow')) cfg.maxShow = clampInt(g('wb-rc-mshow').value, 1, 9999, DEFAULTS.maxShow);
   if (g('wb-rc-min')) cfg.minDelay = clampInt(g('wb-rc-min').value, 1000, 600000, DEFAULTS.minDelay);
   if (g('wb-rc-maxd')) cfg.maxDelay = clampInt(g('wb-rc-maxd').value, 1000, 600000, DEFAULTS.maxDelay);
   if (cfg.maxDelay < cfg.minDelay) cfg.maxDelay = cfg.minDelay;
