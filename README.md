@@ -1,4 +1,4 @@
-# BOSS直聘 · 昨日会话复聊（ScriptCat / Tampermonkey 用户脚本）
+# BOSS直聘 · 会话复聊助手（ScriptCat / Tampermonkey 用户脚本）
 
 在 BOSS 直聘「消息」页按**时间范围**（今天 / 昨天 / 昨天及更早 / 指定日期，如 `11月27日`）收集会话，按 **名字下面的消息预览** 筛选，把预设的复聊内容填进输入框并点「发送」，然后切下一个。
 
@@ -6,7 +6,7 @@
 
 ## 安装
 
-**在线安装（推荐）**，在装了 ScriptCat / Tampermonkey 的浏览器里打开：
+**在线安装（推荐）**，在装了 ScriptCat / Tampermonkey 的浏览器里打开这个链接，脚本管理器会自动弹出安装页：
 
 ```
 https://raw.githubusercontent.com/Zzzz041229/boss-rechat-helper/main/boss_rechat.user.js
