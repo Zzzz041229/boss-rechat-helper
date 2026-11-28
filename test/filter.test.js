@@ -66,6 +66,15 @@ test('只看消息预览：职位名不参与筛选', () => {
   assert.equal(f.matchRow(row({ job: '分拣员' }), cfg).ok, true);
 });
 
+test('忽略标点与气泡标签', () => {
+  const r = { name: '郭先生', preview: '[送达] 新人奖励加冬补即将上线！！！站点直招，就近分配。', time: '昨天' };
+  assert.equal(f.stripTags('[送达] 新人奖励'), '新人奖励');
+  assert.equal(f.matchRow(r, { timeScope: 'yesterday', previewInclude: '新人奖励' }).ok, true);
+  assert.equal(f.matchRow(r, { timeScope: 'yesterday', previewInclude: '站点直招就近分配' }).ok, true);
+  assert.equal(f.matchRow(r, { timeScope: 'yesterday', previewInclude: '新人奖励，加冬补' }).ok, true);
+  assert.equal(f.matchRow(r, { timeScope: 'yesterday', previewInclude: '周结薪资' }).ok, false);
+});
+
 test('排除词命中则跳过', () => {
   const cfg = { timeScope: 'yesterday', previewExclude: '不合适' };
   assert.equal(f.matchRow(row({ preview: '您与该职位不合适' }), cfg).ok, false);

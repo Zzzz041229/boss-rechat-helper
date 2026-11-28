@@ -102,6 +102,32 @@ function fillInputs() {
   if (g('wb-rc-sndsel')) g('wb-rc-sndsel').value = cfg.sendSelector;
 }
 
+function makeDraggable(panel) {
+  var head = panel.querySelector('.wb-rc-hd');
+  if (!head) return;
+  head.style.cursor = 'move';
+  var dragging = false;
+  var ox = 0;
+  var oy = 0;
+  head.addEventListener('mousedown', function (e) {
+    if (e.target && e.target.id === 'wb-rc-fold') return;
+    var r = panel.getBoundingClientRect();
+    dragging = true;
+    ox = e.clientX - r.left;
+    oy = e.clientY - r.top;
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove', function (e) {
+    if (!dragging) return;
+    var x = Math.max(4, Math.min(window.innerWidth - 80, e.clientX - ox));
+    var y = Math.max(4, Math.min(window.innerHeight - 40, e.clientY - oy));
+    panel.style.left = x + 'px';
+    panel.style.top = y + 'px';
+    panel.style.right = 'auto';
+  });
+  document.addEventListener('mouseup', function () { dragging = false; });
+}
+
 function buildPanel() {
   var panel = document.createElement('div');
   panel.id = PANEL_ID;
@@ -126,6 +152,7 @@ function buildPanel() {
   document.getElementById('wb-rc-fold').addEventListener('click', function () {
     panel.classList.toggle('wb-rc-folded');
   });
+  makeDraggable(panel);
   document.getElementById('wb-rc-detect').addEventListener('click', detectList);
   document.getElementById('wb-rc-start').addEventListener('click', function () {
     if (state.running) return;

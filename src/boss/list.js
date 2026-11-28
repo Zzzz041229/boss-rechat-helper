@@ -220,9 +220,24 @@ async function scanAllRows() {
   return out;
 }
 
+function matchVisible(target) {
+  var rows = collectRows();
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i].name !== target.name) continue;
+    if (target.job && rows[i].job && rows[i].job !== target.job) continue;
+    return rows[i].el;
+  }
+  return null;
+}
+
 /**
  * 在当前列表里找到目标会话的元素（会边滚动边找）
- */async function findRowElement(target) {
+ */
+async function findRowElement(target) {
+  // 先在当前视口找，避免每次发送都跳回列表顶部
+  var here = matchVisible(target);
+  if (here) return here;
+
   var container = getListContainer();
   if (container) {
     try { container.scrollTop = 0; } catch (e) {}

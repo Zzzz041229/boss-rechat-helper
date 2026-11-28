@@ -1,4 +1,4 @@
-var VERSION = '1.0.2';
+var VERSION = '1.0.3';
 var STORE_KEY = 'wb_rechat_cfg_v1';
 var PANEL_ID = 'wb-rechat-panel';
 

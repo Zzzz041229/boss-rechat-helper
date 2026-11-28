@@ -1,8 +1,19 @@
+function condSummary() {
+  var cfg = state.cfg;
+  var inc = splitKeywords(cfg.previewInclude);
+  var exc = splitKeywords(cfg.previewExclude);
+  return scopeLabel(cfg.timeScope) +
+    ' ｜消息含=' + (inc.length ? inc.join(' / ') : '不限') +
+    ' ｜消息排除=' + (exc.length ? exc.join(' / ') : '无') +
+    ' ｜最多发送=' + cfg.maxSend;
+}
+
 function detectList() {
   if (state.running) { log('正在执行中，先停止再检测'); return; }
   readInputs();
   log('———— 检测 ————');
   log('当前地址：' + location.href);
+  log('当前条件：' + condSummary());
   var root = getListRoot();
   log('会话列表根节点：' + (root ? ('已找到 (' + (root.className || root.tagName) + ')') : '未找到，将退化为整页识别'));
 
@@ -22,6 +33,7 @@ function detectList() {
   var send = findSendButton();
   log('发送按钮：' + (send ? ('已找到「' + textOf(send) + '」' + (isEnabled(send) ? ' 可点' : ' 当前不可点(输入框为空时正常)')) : '未找到'));
 
+  var kws = splitKeywords(state.cfg.previewInclude);
   var hit = 0;
   rows.slice(0, 15).forEach(function (r, i) {
     var m = matchRow(r, state.cfg);
@@ -29,9 +41,13 @@ function detectList() {
     log('  #' + (i + 1) + ' ' + r.name + ' ｜时间=' + (r.time || '-') +
       ' ｜消息=' + (r.preview || '-').slice(0, 34) +
       ' ｜' + (m.ok ? '✅命中' : '✖' + m.reason));
+    if (!m.ok && m.reason === '消息未命中' && kws.length) {
+      log('      ↳ 实际比对文本：「' + loose(r.preview).slice(0, 46) + '」');
+      log('      ↳ 关键词归一化：「' + kws.map(function (k) { return loose(k); }).join(' / ') + '」');
+    }
   });
   if (rows.length > 15) log('  …其余 ' + (rows.length - 15) + ' 个未展示');
-  log('前 ' + Math.min(15, rows.length) + ' 个中命中 ' + hit + ' 个；条件：' + scopeLabel(state.cfg.timeScope));
+  log('前 ' + Math.min(15, rows.length) + ' 个中命中 ' + hit + ' 个');
 }
 
 async function runRechat() {
@@ -57,7 +73,7 @@ async function runRechat() {
   state.skipped = 0;
   updateUI();
 
-  log('开始扫描会话列表（' + scopeLabel(cfg.timeScope) + '）');
+  log('开始扫描会话列表：' + condSummary());
   var rows;
   try {
     rows = await scanAllRows();
@@ -84,7 +100,15 @@ async function runRechat() {
     log('未命中原因：' + rejKeys.slice(0, 6).map(function (k) { return k + ' ' + reasons[k]; }).join('，'));
   }
 
-  if (!targets.length) { finish('没有符合条件的会话'); return; }
+  if (!targets.length) {
+    var timeTally = {};
+    rows.forEach(function (r) { var k = r.time || '无时间'; timeTally[k] = (timeTally[k] || 0) + 1; });
+    var tallyKeys = Object.keys(timeTally).slice(0, 8);
+    if (tallyKeys.length) log('出现的时间标记：' + tallyKeys.map(function (k) { return k + '×' + timeTally[k]; }).join('，'));
+    log('提示：可先把「消息含」清空再跑一次，确认是关键词问题还是时间问题');
+    finish('没有符合条件的会话');
+    return;
+  }
 
   if (cfg.previewOnly) {
     targets.slice(0, 60).forEach(function (t, idx) {

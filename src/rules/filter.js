@@ -55,14 +55,30 @@ function squash(s) {
   return String(s == null ? '' : s).replace(/[\s\u00a0\u3000]+/g, '');
 }
 
-// 空关键词＝不过滤；关键词可以只是原文的一部分，包含即命中
+// 去掉消息预览开头的气泡标签，如 “[送达]”“【已读】”
+function stripTags(s) {
+  return String(s == null ? '' : s).replace(/^\s*[\[【(（][^\]】)）]{1,10}[\]】)）]\s*/, '');
+}
+
+var PUNCT_RE = /[\s\u00a0\u3000!！?？。.，,、;；:：'"“”‘’`()（）\[\]【】{}<>《》~～·…—\-_/\\|]+/g;
+
+// 比 squash 更宽松：再去掉标点、统一小写
+function loose(s) {
+  return stripTags(s).replace(PUNCT_RE, '').toLowerCase();
+}
+
+// 空关键词＝不过滤；关键词可以只是原文的一部分，包含即命中（先精确，再忽略标点）
 function hitAny(text, keywords) {
   if (!keywords || !keywords.length) return true;
   var t = squash(text);
+  var tl = loose(text);
   for (var i = 0; i < keywords.length; i++) {
-    var k = squash(keywords[i]);
+    var raw = keywords[i];
+    var k = squash(raw);
     if (!k) continue;
     if (t.indexOf(k) >= 0) return true;
+    var kl = loose(raw);
+    if (kl && tl.indexOf(kl) >= 0) return true;
   }
   return false;
 }
@@ -114,6 +130,9 @@ if (typeof module !== 'undefined' && module.exports) {
     isBeforeYesterday: isBeforeYesterday,
     inScope: inScope,
     splitKeywords: splitKeywords,
+    squash: squash,
+    stripTags: stripTags,
+    loose: loose,
     hitAny: hitAny,
     scopeLabel: scopeLabel,
     matchRow: matchRow,
