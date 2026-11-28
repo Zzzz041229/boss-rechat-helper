@@ -24,11 +24,19 @@ function panelHTML() {
     '<div class="wb-rc-body">' +
       '<div class="wb-rc-row"><label>时间范围</label>' +
         '<select id="wb-rc-scope">' +
+          '<option value="today">仅今天</option>' +
           '<option value="yesterday">仅“昨天”</option>' +
           '<option value="yesterdayAndBefore">昨天及更早</option>' +
-          '<option value="all">不限（当前列表全部）</option>' +
+          '<option value="date">指定日期</option>' +
+          '<option value="dateAndBefore">指定日期及更早</option>' +
+          '<option value="all">不限（全部会话）</option>' +
         '</select>' +
       '</div>' +
+      '<div class="wb-rc-row"><label>指定日期</label>' +
+        '<input id="wb-rc-date" type="date">' +
+        '<input id="wb-rc-dates" placeholder="或 11-27,11-26">' +
+      '</div>' +
+      '<div class="wb-rc-hint">选“指定日期”时生效；可点日历，也可直接填 11月27日 / 11-27，多个用逗号。</div>' +
 
       '<div class="wb-rc-sec">消息预览筛选（名字下面第二行，填其中一段即可）</div>' +
       '<div class="wb-rc-row"><label>消息含</label><input id="wb-rc-pvin" placeholder="如 急聘 或 单价高提供车"></div>' +
@@ -39,7 +47,8 @@ function panelHTML() {
       '<label class="wb-rc-chk"><input type="checkbox" id="wb-rc-rotate"> 多条轮换发送（不勾＝只用第一条）</label>' +
 
       '<div class="wb-rc-sec">执行设置</div>' +
-      '<div class="wb-rc-row"><label>最多发送</label><input id="wb-rc-max" type="number" min="1" max="300" step="1"></div>' +
+      '<div class="wb-rc-row"><label>最多发送</label><input id="wb-rc-max" type="number" min="1" max="999" step="1"></div>' +
+      '<div class="wb-rc-row"><label>最多显示</label><input id="wb-rc-mshow" type="number" min="1" max="999" step="1"></div>' +
       '<div class="wb-rc-row"><label>间隔(ms)</label><input id="wb-rc-min" type="number" min="1000" max="600000" step="500">' +
         '<span>~</span><input id="wb-rc-maxd" type="number" min="1000" max="600000" step="500"></div>' +
       '<label class="wb-rc-chk"><input type="checkbox" id="wb-rc-scroll"> 自动滚动列表以收集全部会话</label>' +
@@ -62,15 +71,33 @@ function panelHTML() {
     '</div>';
 }
 
+// 把「日历选择」和「手填日期」合成一个字符串
+function joinDates(picked, typed) {
+  var parts = [];
+  if (picked && /^\d{4}-\d{2}-\d{2}$/.test(picked)) parts.push(picked);
+  String(typed || '').split(/[,，、;；\s]+/).forEach(function (s) {
+    s = s.trim();
+    if (s) parts.push(s);
+  });
+  var seen = {};
+  return parts.filter(function (s) {
+    if (seen[s]) return false;
+    seen[s] = 1;
+    return true;
+  }).join(',');
+}
+
 function readInputs() {
   var cfg = state.cfg || loadCfg();
   var g = function (id) { return document.getElementById(id); };
   if (g('wb-rc-scope')) cfg.timeScope = g('wb-rc-scope').value || 'yesterday';
+  cfg.timeDates = joinDates(g('wb-rc-date') ? g('wb-rc-date').value : '', g('wb-rc-dates') ? g('wb-rc-dates').value : '');
   if (g('wb-rc-pvin')) cfg.previewInclude = g('wb-rc-pvin').value.trim();
   if (g('wb-rc-pvex')) cfg.previewExclude = g('wb-rc-pvex').value.trim();
   if (g('wb-rc-msgs')) cfg.messages = g('wb-rc-msgs').value;
   if (g('wb-rc-rotate')) cfg.rotate = !!g('wb-rc-rotate').checked;
-  if (g('wb-rc-max')) cfg.maxSend = clampInt(g('wb-rc-max').value, 1, 300, DEFAULTS.maxSend);
+  if (g('wb-rc-max')) cfg.maxSend = clampInt(g('wb-rc-max').value, 1, 999, DEFAULTS.maxSend);
+  if (g('wb-rc-mshow')) cfg.maxShow = clampInt(g('wb-rc-mshow').value, 1, 999, DEFAULTS.maxShow);
   if (g('wb-rc-min')) cfg.minDelay = clampInt(g('wb-rc-min').value, 1000, 600000, DEFAULTS.minDelay);
   if (g('wb-rc-maxd')) cfg.maxDelay = clampInt(g('wb-rc-maxd').value, 1000, 600000, DEFAULTS.maxDelay);
   if (cfg.maxDelay < cfg.minDelay) cfg.maxDelay = cfg.minDelay;
@@ -88,11 +115,16 @@ function fillInputs() {
   var cfg = state.cfg;
   var g = function (id) { return document.getElementById(id); };
   if (g('wb-rc-scope')) g('wb-rc-scope').value = cfg.timeScope;
+  var dl = String(cfg.timeDates || '').split(',').filter(Boolean);
+  var first = dl.length && /^\d{4}-\d{2}-\d{2}$/.test(dl[0]) ? dl[0] : '';
+  if (g('wb-rc-date')) g('wb-rc-date').value = first;
+  if (g('wb-rc-dates')) g('wb-rc-dates').value = dl.slice(first ? 1 : 0).join(',');
   if (g('wb-rc-pvin')) g('wb-rc-pvin').value = cfg.previewInclude;
   if (g('wb-rc-pvex')) g('wb-rc-pvex').value = cfg.previewExclude;
   if (g('wb-rc-msgs')) g('wb-rc-msgs').value = cfg.messages;
   if (g('wb-rc-rotate')) g('wb-rc-rotate').checked = !!cfg.rotate;
   if (g('wb-rc-max')) g('wb-rc-max').value = cfg.maxSend;
+  if (g('wb-rc-mshow')) g('wb-rc-mshow').value = cfg.maxShow;
   if (g('wb-rc-min')) g('wb-rc-min').value = cfg.minDelay;
   if (g('wb-rc-maxd')) g('wb-rc-maxd').value = cfg.maxDelay;
   if (g('wb-rc-scroll')) g('wb-rc-scroll').checked = !!cfg.autoScroll;
@@ -160,14 +192,16 @@ function buildPanel() {
   });
   document.getElementById('wb-rc-stop').addEventListener('click', stopRechat);
 
-  var ids = ['wb-rc-scope', 'wb-rc-pvin', 'wb-rc-pvex',
-    'wb-rc-msgs', 'wb-rc-rotate', 'wb-rc-max', 'wb-rc-min', 'wb-rc-maxd',
+  var ids = ['wb-rc-scope', 'wb-rc-date', 'wb-rc-dates', 'wb-rc-pvin', 'wb-rc-pvex',
+    'wb-rc-msgs', 'wb-rc-rotate', 'wb-rc-max', 'wb-rc-mshow', 'wb-rc-min', 'wb-rc-maxd',
     'wb-rc-scroll', 'wb-rc-preview', 'wb-rc-listsel', 'wb-rc-insel', 'wb-rc-sndsel'];
   ids.forEach(function (id) {
     var el = document.getElementById(id);
     if (!el) return;
     el.addEventListener('change', readInputs);
-    if (el.tagName === 'INPUT' && el.type === 'text') el.addEventListener('blur', readInputs);
+    if (el.tagName === 'INPUT' && (el.type === 'text' || el.type === 'date')) {
+      el.addEventListener('blur', readInputs);
+    }
   });
 
   updateUI();

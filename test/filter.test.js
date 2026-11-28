@@ -88,6 +88,66 @@ test('未填关键词＝该字段不限制', () => {
   assert.equal(f.matchRow(row({ preview: '' }), cfg).ok, true);
 });
 
+test('时间解析：几月几日 / 周几 / 昨天', () => {
+  const now = new Date(2026, 10, 29); // 2026-11-29 周日
+  const key = (t) => {
+    const d = f.parseTimeDate(t, now);
+    return d ? f.dayKey(d) : null;
+  };
+  assert.equal(key('刚刚'), '2026-11-29');
+  assert.equal(key('22:36'), '2026-11-29');
+  assert.equal(key('昨天'), '2026-11-28');
+  assert.equal(key('昨天 22:36'), '2026-11-28');
+  assert.equal(key('前天'), '2026-11-27');
+  assert.equal(key('11月27日'), '2026-11-27');
+  assert.equal(key('11-27'), '2026-11-27');
+  assert.equal(key('2026年11月27日'), '2026-11-27');
+  assert.equal(key('2025-03-12'), '2025-03-12');
+  // 显示的日期若在“今天”之后，按去年算
+  assert.equal(key('12-25'), '2025-12-25');
+  assert.equal(key(''), null);
+  assert.equal(key('不合适'), null);
+});
+
+test('时间范围：指定日期（可多个）', () => {
+  const now = new Date(2026, 10, 29);
+  assert.equal(f.inScope('11月27日', 'date', '11-27', now), true);
+  assert.equal(f.inScope('2026年11月27日', 'date', '11-27,11-26', now), true);
+  assert.equal(f.inScope('11月26日', 'date', '11-27,11-26', now), true);
+  assert.equal(f.inScope('11月25日', 'date', '11-27,11-26', now), false);
+  assert.equal(f.inScope('昨天', 'date', '11-28', now), true);
+  // 没填日期时不做匹配，避免把全部人都发一遍
+  assert.equal(f.inScope('11月27日', 'date', '', now), false);
+
+  assert.equal(f.inScope('11月26日', 'dateAndBefore', '11-27', now), true);
+  assert.equal(f.inScope('11月27日', 'dateAndBefore', '11-27', now), true);
+  assert.equal(f.inScope('11月28日', 'dateAndBefore', '11-27', now), false);
+
+  assert.equal(f.inScope('11月29日', 'today', null, now), true);
+  assert.equal(f.inScope('11月28日', 'yesterday', null, now), true);
+  assert.equal(f.inScope('11月27日', 'yesterdayAndBefore', null, now), true);
+  assert.equal(f.inScope('11月29日', 'yesterdayAndBefore', null, now), false);
+});
+
+test('范围文案', () => {
+  const now = new Date(2026, 10, 29);
+  assert.equal(f.scopeLabel('yesterday', '', now), '仅“昨天”');
+  assert.equal(f.scopeLabel('today', '', now), '仅今天');
+  assert.equal(f.scopeLabel('date', '11-27', now), '仅 11月27日');
+  assert.equal(f.scopeLabel('date', '11-27,11-26', now), '仅 11月26日、11月27日');
+  assert.equal(f.scopeLabel('dateAndBefore', '11-27', now), '11月27日 及更早');
+  assert.equal(f.scopeLabel('all', '', now), '不限时间');
+});
+
+test('指定日期 + 消息关键词同时生效', () => {
+  const now = new Date(2026, 10, 29);
+  const cfg = { timeScope: 'date', timeDates: '11-27', previewInclude: '急聘', now };
+  assert.equal(f.matchRow({ name: 'A', preview: '急聘短期工', time: '11月27日' }, cfg).ok, true);
+  assert.equal(f.matchRow({ name: 'B', preview: '急聘短期工', time: '11月26日' }, cfg).ok, false);
+  assert.equal(f.matchRow({ name: 'C', preview: '您的简历已查看', time: '11月27日' }, cfg).ok, false);
+  assert.equal(f.inScope('11月27日', 'date', '11-27', now), true);
+});
+
 test('复聊内容解析与轮换', () => {
   const msgs = f.parseMessages('在的，方便聊一下吗？\n\n这边岗位还缺人\n  第三条  ');
   assert.deepEqual(msgs, ['在的，方便聊一下吗？', '这边岗位还缺人', '第三条']);

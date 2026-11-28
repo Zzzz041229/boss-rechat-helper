@@ -1,15 +1,18 @@
-var VERSION = '1.0.3';
+var VERSION = '1.1.0';
 var STORE_KEY = 'wb_rechat_cfg_v1';
 var PANEL_ID = 'wb-rechat-panel';
 
 var DEFAULTS = {
-  // yesterday | yesterdayAndBefore | all
+  // today | yesterday | yesterdayAndBefore | date | dateAndBefore | all
   timeScope: 'yesterday',
+  // 指定日期，支持 “2026-11-27” “11-27” “11月27日”，多个用逗号
+  timeDates: '',
   previewInclude: '',
   previewExclude: '',
   messages: '',
   rotate: true,
   maxSend: 50,
+  maxShow: 60,
   minDelay: 3500,
   maxDelay: 7000,
   autoScroll: true,

@@ -1,4 +1,11 @@
-var TIME_RE = /^(刚刚|\d{1,2}:\d{2}|昨天.*|前天.*|周[一二三四五六日天]|\d{1,2}[-/]\d{1,2}|\d{4}[-/年]\d{1,2}.*)$/;
+// 页面上出现的时间写法：刚刚 / 22:36 / 今天 / 昨天 / 昨天 22:36 / 前天 / 周一 / 11月27日 / 2025年11月27日 / 11-27
+var TIME_RE = new RegExp('^(' +
+  '刚刚|今天|昨天.*|前天.*|大前天.*|' +
+  '周[一二三四五六日天]|星期[一二三四五六日天]|' +
+  '\\d{1,3}(分钟|小时|秒)前|\\d{1,2}:\\d{2}|' +
+  '\\d{4}年\\d{1,2}月\\d{1,2}日|\\d{1,2}月\\d{1,2}日|' +
+  '\\d{4}[-/.]\\d{1,2}[-/.]\\d{1,2}|\\d{1,2}[-/.]\\d{1,2}' +
+  ')$');
 
 function visible(el) {
   if (!el || el.nodeType !== 1) return false;
@@ -54,7 +61,7 @@ function findTimeEl(row) {
     var el = all[i];
     if (el.children.length) continue;
     var t = (el.textContent || '').trim();
-    if (!t || t.length > 12) continue;
+    if (!t || t.length > 14) continue;
     if (!TIME_RE.test(t)) continue;
     var r = el.getBoundingClientRect();
     if (r.left < rowRect.left + rowRect.width * 0.5) continue;

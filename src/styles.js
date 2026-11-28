@@ -8,6 +8,7 @@ var CSS = [
   '#' + PANEL_ID + ' .wb-rc-hd #wb-rc-fold{margin-left:auto;cursor:pointer;color:#98a2b3;padding:0 4px;}',
   '#' + PANEL_ID + ' .wb-rc-body{padding:10px 12px 12px;max-height:calc(100vh - 150px);overflow:auto;}',
   '#' + PANEL_ID + '.wb-rc-folded .wb-rc-body{display:none;}',
+  '#' + PANEL_ID + ' .wb-rc-hint{margin:-2px 0 6px;color:#98a2b3;font-size:10.5px;line-height:1.4;}',
   '#' + PANEL_ID + ' .wb-rc-sec{margin:10px 0 6px;color:#667085;font-weight:600;font-size:11px;}',
   '#' + PANEL_ID + ' .wb-rc-row{display:flex;align-items:center;gap:6px;margin-bottom:6px;}',
   '#' + PANEL_ID + ' .wb-rc-row>label{width:64px;flex:0 0 64px;color:#475467;}',

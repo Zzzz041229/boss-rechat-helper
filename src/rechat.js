@@ -2,7 +2,7 @@ function condSummary() {
   var cfg = state.cfg;
   var inc = splitKeywords(cfg.previewInclude);
   var exc = splitKeywords(cfg.previewExclude);
-  return scopeLabel(cfg.timeScope) +
+  return scopeLabel(cfg.timeScope, cfg.timeDates) +
     ' ｜消息含=' + (inc.length ? inc.join(' / ') : '不限') +
     ' ｜消息排除=' + (exc.length ? exc.join(' / ') : '无') +
     ' ｜最多发送=' + cfg.maxSend;
@@ -24,8 +24,12 @@ function detectList() {
   log('当前渲染会话：' + rows.length + ' 个（检测不自动滚动）');
   if (rows.length) {
     var noTime = rows.filter(function (r) { return !r.time; }).length;
-    log('其中无时间标记：' + noTime + ' 个' + (noTime ? '（这些在“仅昨天”下不会被处理）' : ''));
+    log('其中无时间标记：' + noTime + ' 个' + (noTime ? '（不会被处理）' : ''));
     log('首个会话解析原文：' + rows[0].raw.slice(0, 110));
+    var tally = {};
+    rows.forEach(function (r) { var k = r.time || '无时间'; tally[k] = (tally[k] || 0) + 1; });
+    var tk = Object.keys(tally);
+    if (tk.length) log('本屏时间标记：' + tk.slice(0, 10).map(function (k) { return k + '×' + tally[k]; }).join('，'));
   }
 
   var input = getChatInput();
@@ -58,6 +62,10 @@ async function runRechat() {
   var messages = parseMessages(cfg.messages);
   if (!messages.length) {
     log('请先填写复聊内容（每行一条）');
+    return;
+  }
+  if ((cfg.timeScope === 'date' || cfg.timeScope === 'dateAndBefore') && !parseDateList(cfg.timeDates).length) {
+    log('时间范围选了“指定日期”，但日期是空的：请点日历选一天，或填 11月27日 / 11-27');
     return;
   }
   if (!getChatInput()) {
@@ -111,10 +119,13 @@ async function runRechat() {
   }
 
   if (cfg.previewOnly) {
-    targets.slice(0, 60).forEach(function (t, idx) {
+    var show = Math.min(cfg.maxShow, targets.length);
+    targets.slice(0, show).forEach(function (t, idx) {
       log('  ' + (idx + 1) + '. ' + t.name + ' ｜' + (t.time || '-') + ' ｜' + (t.preview || '-').slice(0, 34));
     });
-    if (targets.length > 60) log('  …其余 ' + (targets.length - 60) + ' 个略');
+    if (targets.length > show) {
+      log('  …其余 ' + (targets.length - show) + ' 个未显示（“最多显示”当前为 ' + cfg.maxShow + '，可调大）');
+    }
     finish('预览模式结束，未发送任何消息');
     return;
   }
