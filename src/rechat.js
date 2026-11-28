@@ -34,7 +34,7 @@ async function detectList() {
 
   var rows;
   if (state.cfg.autoScroll) {
-    log('开始下滑收集全部会话（一直滑到列表底部）…');
+    log('开始下滑收集会话（最多 ' + (state.cfg.scanLimit || '不限') + ' 条）…');
     rows = await scanAllRows();
   } else {
     rows = collectRows();
@@ -111,7 +111,7 @@ async function runRechat() {
   updateUI();
 
   // ===== 第 1 步：全量下滑收集 =====
-  log('① 开始下滑收集全部会话：' + condSummary());
+  log('① 开始下滑收集（最多 ' + (cfg.scanLimit || '不限') + ' 条）：' + condSummary());
   var rows;
   try {
     rows = await scanAllRows();
@@ -144,7 +144,8 @@ async function runRechat() {
     if (cfg.timeScope === 'date' || cfg.timeScope === 'dateAndBefore') {
       log('结论：这 ' + rows.length + ' 个会话里没有「' + scopeLabel(cfg.timeScope, cfg.timeDates) + '」的记录' +
         (oldestLabel ? '，列表最旧只到「' + oldestLabel + '」' : ''));
-      log('如果确定那天有聊天记录，说明列表还没加载到那么早：先手动在左侧滑到那一天试试，能滑到就说明脚本也能。');
+      log('如果想扫到更早的：把「最多收集」调大（当前 ' + (cfg.scanLimit || '不限') + '）再跑一次，' +
+        '脚本会往下滑更多条。');
     } else {
       log('提示：可先把「消息含」清空再跑一次，确认是关键词问题还是时间问题');
     }

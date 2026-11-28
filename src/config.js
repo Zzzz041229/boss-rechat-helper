@@ -1,4 +1,4 @@
-var VERSION = '1.2.0';
+var VERSION = '1.2.1';
 var STORE_KEY = 'wb_rechat_cfg_v1';
 var PANEL_ID = 'wb-rechat-panel';
 // 配置结构版本：升级时用来纠正老配置里的默认值
@@ -14,6 +14,8 @@ var DEFAULTS = {
   messages: '',
   rotate: true,
   maxSend: 50,
+  // 一次最多收集多少条会话就停止下滑（列表是无限加载的，不用等它到底）；0＝一直滑
+  scanLimit: 200,
   // 日志里最多列多少条；999＝基本等于全部
   maxShow: 999,
   cfgVer: CFG_VER,

@@ -47,9 +47,11 @@ function panelHTML() {
       '<label class="wb-rc-chk"><input type="checkbox" id="wb-rc-rotate"> 多条轮换发送（不勾＝只用第一条）</label>' +
 
       '<div class="wb-rc-sec">执行设置</div>' +
+      '<div class="wb-rc-row"><label>最多收集</label><input id="wb-rc-scan" type="number" min="0" max="9999" step="50"></div>' +
+      '<div class="wb-rc-hint">列表往下是无限加载的，不用等它到底：填 200 就是「往下滑、收集满 200 条会话就停」。填 0＝一直滑。</div>' +
       '<div class="wb-rc-row"><label>最多发送</label><input id="wb-rc-max" type="number" min="1" max="999" step="1"></div>' +
       '<div class="wb-rc-row"><label>最多显示</label><input id="wb-rc-mshow" type="number" min="1" max="9999" step="1"></div>' +
-      '<div class="wb-rc-hint">「最多显示」只决定日志里列多少条，<b>不影响能扫到多早</b>；扫描范围总是整份列表滑到底。</div>' +
+      '<div class="wb-rc-hint">「最多显示」只决定日志里列多少条，<b>不影响能扫到多早</b>；扫描范围由「最多收集」决定。</div>' +
       '<div class="wb-rc-row"><label>间隔(ms)</label><input id="wb-rc-min" type="number" min="1000" max="600000" step="500">' +
         '<span>~</span><input id="wb-rc-maxd" type="number" min="1000" max="600000" step="500"></div>' +
       '<label class="wb-rc-chk"><input type="checkbox" id="wb-rc-scroll"> 自动滚动列表以收集全部会话</label>' +
@@ -99,6 +101,7 @@ function readInputs() {
   if (g('wb-rc-msgs')) cfg.messages = g('wb-rc-msgs').value;
   if (g('wb-rc-rotate')) cfg.rotate = !!g('wb-rc-rotate').checked;
   if (g('wb-rc-max')) cfg.maxSend = clampInt(g('wb-rc-max').value, 1, 999, DEFAULTS.maxSend);
+  if (g('wb-rc-scan')) cfg.scanLimit = clampInt(g('wb-rc-scan').value, 0, 9999, DEFAULTS.scanLimit);
   if (g('wb-rc-mshow')) cfg.maxShow = clampInt(g('wb-rc-mshow').value, 1, 9999, DEFAULTS.maxShow);
   if (g('wb-rc-min')) cfg.minDelay = clampInt(g('wb-rc-min').value, 1000, 600000, DEFAULTS.minDelay);
   if (g('wb-rc-maxd')) cfg.maxDelay = clampInt(g('wb-rc-maxd').value, 1000, 600000, DEFAULTS.maxDelay);
@@ -126,6 +129,7 @@ function fillInputs() {
   if (g('wb-rc-msgs')) g('wb-rc-msgs').value = cfg.messages;
   if (g('wb-rc-rotate')) g('wb-rc-rotate').checked = !!cfg.rotate;
   if (g('wb-rc-max')) g('wb-rc-max').value = cfg.maxSend;
+  if (g('wb-rc-scan')) g('wb-rc-scan').value = cfg.scanLimit;
   if (g('wb-rc-mshow')) g('wb-rc-mshow').value = cfg.maxShow;
   if (g('wb-rc-min')) g('wb-rc-min').value = cfg.minDelay;
   if (g('wb-rc-maxd')) g('wb-rc-maxd').value = cfg.maxDelay;
@@ -196,7 +200,7 @@ function buildPanel() {
   document.getElementById('wb-rc-stop').addEventListener('click', stopRechat);
 
   var ids = ['wb-rc-scope', 'wb-rc-date', 'wb-rc-dates', 'wb-rc-pvin', 'wb-rc-pvex',
-    'wb-rc-msgs', 'wb-rc-rotate', 'wb-rc-max', 'wb-rc-mshow', 'wb-rc-min', 'wb-rc-maxd',
+    'wb-rc-msgs', 'wb-rc-rotate', 'wb-rc-max', 'wb-rc-scan', 'wb-rc-mshow', 'wb-rc-min', 'wb-rc-maxd',
     'wb-rc-scroll', 'wb-rc-preview', 'wb-rc-listsel', 'wb-rc-insel', 'wb-rc-sndsel'];
   ids.forEach(function (id) {
     var el = document.getElementById(id);

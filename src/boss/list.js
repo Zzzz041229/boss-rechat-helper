@@ -306,12 +306,31 @@ async function scrollStep(dir) {
     if (movedYet()) return true;
   }
 
-  // 策略 3：页面滚动
+  // 策略 3：把这一行向上的每一层「内容溢出」的祖先都往下推一次（不管哪层在滚，总有一层中）
+  if (rows.length) {
+    var p = rows[0].el.parentElement;
+    var pushed = false;
+    var guard = 0;
+    while (p && p !== document.body && p !== document.documentElement && guard < 20) {
+      if (p.scrollHeight > p.clientHeight + 4) {
+        p.scrollTop = p.scrollTop + dir * Math.max(200, Math.round(p.clientHeight * 0.8));
+        pushed = true;
+      }
+      p = p.parentElement;
+      guard++;
+    }
+    if (pushed) {
+      await sleep(400);
+      if (movedYet()) return true;
+    }
+  }
+
+  // 策略 4：页面滚动
   window.scrollBy(0, dir * stepPx);
   await sleep(380);
   if (movedYet()) return true;
 
-  // 策略 4：滚轮事件兜底（个别自绘滚动层只认这个）
+  // 策略 5：滚轮事件兜底（个别自绘滚动层只认这个）
   var target = container || getListRoot() || document.body;
   try {
     target.dispatchEvent(new WheelEvent('wheel', {
@@ -343,13 +362,16 @@ async function gotoTop() {
 }
 
 /**
- * 自动下滑把整个会话列表扫一遍，返回去重后的行数据（不含元素依赖）
+ * 自动下滑收集会话行。
+ * 列表是无限加载的（往下永远有新内容），所以不追求“到底”，
+ * 而是按「最多收集」设定的条数停：收集满 N 条就结束。
  */
 async function scanAllRows() {
   var cfg = state.cfg || DEFAULTS;
   var map = {};
   var out = [];
   var container = getListContainer(true);
+  var limit = Math.max(0, Number(cfg.scanLimit) || 0);
 
   function absorb() {
     var rows = collectRows();
@@ -370,18 +392,26 @@ async function scanAllRows() {
     ? ('独立滚动层（' + state.containerFrom + '），内容 ' + Math.round(container.scrollHeight) +
        'px / 可视 ' + Math.round(container.clientHeight) + 'px')
     : '未找到独立滚动层，改用浏览器原生滚动'));
+  log('本次最多收集 ' + (limit ? (limit + ' 条会话') : '不限（一直往下滑）'));
 
   await gotoTop();
   absorb();
   log('已回到列表顶部，当前 ' + out.length + ' 个会话');
 
+  var t0 = Date.now();
   var stale = 0;
-  for (var step = 0; step < 400; step++) {
+  for (var step = 0; step < 600; step++) {
     if (state.abort) break;
+
+    if (limit && out.length >= limit) {
+      log('已达到「最多收集 ' + limit + ' 条」，停止下滑');
+      break;
+    }
     if (!cfg.autoScroll) { log('未勾选自动下滑，只读当前屏'); break; }
+    if (Date.now() - t0 > 8 * 60 * 1000) { log('下滑已超过 8 分钟，强制停止（可调小「最多收集」）'); break; }
 
     var moved = await scrollStep(1);
-    if (!moved) { log('已滑到列表底部（第 ' + (step + 1) + ' 屏）'); break; }
+    if (!moved) { log('列表不再响应下滑（第 ' + (step + 1) + ' 屏），收集到此为止'); break; }
 
     var added = absorb();
     stale = added ? 0 : stale + 1;
@@ -390,7 +420,7 @@ async function scanAllRows() {
     if (stale >= 10) { log('连续 ' + stale + ' 屏没有新会话，停止下滑'); break; }
   }
   absorb();
-  log('扫描结束：共收集 ' + out.length + ' 个会话');
+  log('收集结束：共 ' + out.length + ' 个会话');
   return out;
 }
 
