@@ -1,0 +1,11 @@
+{
+  "name": "boss-rechat",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BOSS直聘消息页：收集“昨天”的会话并按关键词筛选、自动发送复聊内容的用户脚本",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node --test test/filter.test.js"
+  },
+  "license": "MIT"
+}

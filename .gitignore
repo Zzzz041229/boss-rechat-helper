@@ -1,0 +1,7 @@
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+
+# 带版本号的手工副本，不入库
+boss_rechat_v*.user.js

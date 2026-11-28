@@ -1,0 +1,33 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 规则单测
+        run: node --test test/filter.test.js
+
+      - name: 构建产物
+        run: node scripts/build.js
+
+      - name: 检查产物语法
+        run: node --check boss_rechat.user.js
+
+      - name: 产物需与 src 同步
+        run: |
+          if [ -n "$(git status --porcelain boss_rechat.user.js)" ]; then
+            echo "::error::boss_rechat.user.js 与 src 不一致，请在本地执行 node scripts/build.js 后一起提交"
+            git --no-pager diff --stat boss_rechat.user.js
+            exit 1
+          fi

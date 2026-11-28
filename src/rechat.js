@@ -1,0 +1,154 @@
+function detectList() {
+  if (state.running) { log('正在执行中，先停止再检测'); return; }
+  readInputs();
+  log('———— 检测 ————');
+  log('当前地址：' + location.href);
+  var root = getListRoot();
+  log('会话列表根节点：' + (root ? ('已找到 (' + (root.className || root.tagName) + ')') : '未找到，将退化为整页识别'));
+
+  var container = getListContainer();
+  log('列表滚动容器：' + (container ? ('已找到，' + container.scrollHeight + 'px / ' + container.clientHeight + 'px') : '未找到'));
+
+  var rows = collectRows();
+  log('当前渲染会话：' + rows.length + ' 个（检测不自动滚动）');
+  if (rows.length) {
+    var noTime = rows.filter(function (r) { return !r.time; }).length;
+    log('其中无时间标记：' + noTime + ' 个' + (noTime ? '（这些在“仅昨天”下不会被处理）' : ''));
+    log('首个会话解析原文：' + rows[0].raw.slice(0, 110));
+  }
+
+  var input = getChatInput();
+  log('聊天输入框：' + (input ? ('已找到 <' + input.tagName.toLowerCase() + '>') : '未找到（先点开一个会话再看）'));
+  var send = findSendButton();
+  log('发送按钮：' + (send ? ('已找到「' + textOf(send) + '」' + (isEnabled(send) ? ' 可点' : ' 当前不可点(输入框为空时正常)')) : '未找到'));
+
+  var hit = 0;
+  rows.slice(0, 15).forEach(function (r, i) {
+    var m = matchRow(r, state.cfg);
+    if (m.ok) hit++;
+    log('  #' + (i + 1) + ' ' + r.name + ' ｜时间=' + (r.time || '-') +
+      ' ｜消息=' + (r.preview || '-').slice(0, 34) +
+      ' ｜' + (m.ok ? '✅命中' : '✖' + m.reason));
+  });
+  if (rows.length > 15) log('  …其余 ' + (rows.length - 15) + ' 个未展示');
+  log('前 ' + Math.min(15, rows.length) + ' 个中命中 ' + hit + ' 个；条件：' + scopeLabel(state.cfg.timeScope));
+}
+
+async function runRechat() {
+  if (state.running) return;
+  readInputs();
+  var cfg = state.cfg;
+
+  var messages = parseMessages(cfg.messages);
+  if (!messages.length) {
+    log('请先填写复聊内容（每行一条）');
+    return;
+  }
+  if (!getChatInput()) {
+    log('未找到聊天输入框，请先点开任意一个会话确认界面正常');
+    return;
+  }
+
+  state.running = true;
+  state.abort = false;
+  state.scanned = 0;
+  state.matched = 0;
+  state.sent = 0;
+  state.skipped = 0;
+  updateUI();
+
+  log('开始扫描会话列表（' + scopeLabel(cfg.timeScope) + '）');
+  var rows;
+  try {
+    rows = await scanAllRows();
+  } catch (e) {
+    log('扫描中断：' + ((e && e.message) || e));
+    state.running = false;
+    updateUI();
+    return;
+  }
+  if (state.abort) { finish('已停止'); return; }
+
+  var targets = [];
+  var reasons = {};
+  for (var i = 0; i < rows.length; i++) {
+    var m = matchRow(rows[i], cfg);
+    if (m.ok) targets.push(rows[i]);
+    else reasons[m.reason] = (reasons[m.reason] || 0) + 1;
+  }
+  state.matched = targets.length;
+  updateUI();
+  log('扫描完成：共 ' + rows.length + ' 个会话，符合条件 ' + targets.length + ' 个');
+  var rejKeys = Object.keys(reasons).sort(function (a, b) { return reasons[b] - reasons[a]; });
+  if (rejKeys.length) {
+    log('未命中原因：' + rejKeys.slice(0, 6).map(function (k) { return k + ' ' + reasons[k]; }).join('，'));
+  }
+
+  if (!targets.length) { finish('没有符合条件的会话'); return; }
+
+  if (cfg.previewOnly) {
+    targets.slice(0, 60).forEach(function (t, idx) {
+      log('  ' + (idx + 1) + '. ' + t.name + ' ｜' + (t.time || '-') + ' ｜' + (t.preview || '-').slice(0, 34));
+    });
+    if (targets.length > 60) log('  …其余 ' + (targets.length - 60) + ' 个略');
+    finish('预览模式结束，未发送任何消息');
+    return;
+  }
+
+  var cap = Math.min(cfg.maxSend, targets.length);
+  log('开始复聊：计划发送 ' + cap + ' 个，间隔 ' + cfg.minDelay + '-' + cfg.maxDelay + 'ms');
+
+  var sentIndex = 0;
+  for (var t = 0; t < cap; t++) {
+    if (state.abort) break;
+    var target = targets[t];
+    var el = await findRowElement(target);
+    if (!el) { state.skipped++; log('未找到会话行，跳过：' + target.name); updateUI(); continue; }
+
+    try { el.scrollIntoView({ block: 'center' }); } catch (e) {}
+    await sleep(200);
+    realClick(el);
+
+    var switched = await waitForChat(target.name, el, 10000);
+    if (!switched) {
+      var inner = el.querySelector('[class*="name"],[class*="Name"]') || el.querySelector('img');
+      if (inner) {
+        log('头部名字未确认，二次点击姓名/头像：' + target.name);
+        realClick(inner);
+        switched = await waitForChat(target.name, el, 7000);
+      }
+    }
+    if (!switched) { state.skipped++; log('切换会话超时，跳过：' + target.name); updateUI(); continue; }
+    await sleep(420);
+    if (state.abort) break;
+
+    var msg = pickMessage(messages, sentIndex, cfg.rotate);
+    var typed = await setInputText(msg);
+    if (!typed.ok) { state.skipped++; log('填写内容失败(' + typed.reason + ')：' + target.name); updateUI(); continue; }
+    await sleep(260);
+
+    var res = await clickSend();
+    if (!res.ok) { state.skipped++; log('发送失败(' + res.reason + ')：' + target.name); updateUI(); continue; }
+
+    state.sent++;
+    sentIndex++;
+    log('已发送 ' + state.sent + '/' + cap + '：' + target.name + '（' + (target.time || '-') + '）');
+    updateUI();
+    await sleep(randDelay());
+  }
+
+  finish(state.abort ? '已停止' : '全部完成');
+}
+
+function finish(reason) {
+  state.running = false;
+  updateUI();
+  log('———— ' + reason + '：已发 ' + state.sent + ' 个，跳过 ' + state.skipped + ' 个 ————');
+}
+
+function stopRechat() {
+  if (!state.running) return;
+  state.abort = true;
+  log('收到停止指令，本轮结束后退出');
+  updateUI();
+}
