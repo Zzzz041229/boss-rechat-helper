@@ -8,7 +8,7 @@ function condSummary() {
     ' ｜最多发送=' + cfg.maxSend;
 }
 
-function detectList() {
+async function detectList() {
   if (state.running) { log('正在执行中，先停止再检测'); return; }
   readInputs();
   log('———— 检测 ————');
@@ -17,19 +17,27 @@ function detectList() {
   var root = getListRoot();
   log('会话列表根节点：' + (root ? ('已找到 (' + (root.className || root.tagName) + ')') : '未找到，将退化为整页识别'));
 
-  var container = getListContainer();
-  log('列表滚动容器：' + (container ? ('已找到，' + container.scrollHeight + 'px / ' + container.clientHeight + 'px') : '未找到'));
-
-  var rows = collectRows();
-  log('当前渲染会话：' + rows.length + ' 个（检测不自动滚动）');
+  var rows;
+  if (state.cfg.autoScroll) {
+    log('开始下滑收集全部会话…');
+    rows = await scanAllRows();
+  } else {
+    rows = collectRows();
+    log('当前渲染会话：' + rows.length + ' 个（未勾选自动下滑，只读当前屏）');
+  }
+  log('共解析会话：' + rows.length + ' 个');
   if (rows.length) {
     var noTime = rows.filter(function (r) { return !r.time; }).length;
     log('其中无时间标记：' + noTime + ' 个' + (noTime ? '（不会被处理）' : ''));
     log('首个会话解析原文：' + rows[0].raw.slice(0, 110));
     var tally = {};
     rows.forEach(function (r) { var k = r.time || '无时间'; tally[k] = (tally[k] || 0) + 1; });
-    var tk = Object.keys(tally);
-    if (tk.length) log('本屏时间标记：' + tk.slice(0, 10).map(function (k) { return k + '×' + tally[k]; }).join('，'));
+    var tl = Object.keys(tally).map(function (k) {
+      var d = parseTimeDate(k);
+      return { k: k, n: tally[k], t: d ? d.getTime() : -1 };
+    }).sort(function (a, b) { return b.t - a.t; });
+    log('时间分布：' + tl.map(function (x) { return x.k + '×' + x.n; }).join('，'));
+    if (tl.length) log('列表覆盖：最新「' + tl[0].k + '」→ 最旧「' + tl[tl.length - 1].k + '」');
   }
 
   var input = getChatInput();
@@ -115,12 +123,30 @@ async function runRechat() {
     log('未命中原因：' + rejKeys.slice(0, 6).map(function (k) { return k + ' ' + reasons[k]; }).join('，'));
   }
 
+  // 时间分布：能直接看出列表覆盖到哪一天
+  var oldestLabel = '';
+  if (rows.length) {
+    var tally = {};
+    rows.forEach(function (r) { var k = r.time || '无时间'; tally[k] = (tally[k] || 0) + 1; });
+    var list = Object.keys(tally).map(function (k) {
+      var d = parseTimeDate(k);
+      return { k: k, n: tally[k], t: d ? d.getTime() : -1 };
+    }).sort(function (a, b) { return b.t - a.t; });
+    log('时间分布：' + list.map(function (x) { return x.k + '×' + x.n; }).join('，'));
+    if (list.length) {
+      oldestLabel = list[list.length - 1].k;
+      log('列表覆盖：最新「' + list[0].k + '」→ 最旧「' + oldestLabel + '」');
+    }
+  }
+
   if (!targets.length) {
-    var timeTally = {};
-    rows.forEach(function (r) { var k = r.time || '无时间'; timeTally[k] = (timeTally[k] || 0) + 1; });
-    var tallyKeys = Object.keys(timeTally).slice(0, 8);
-    if (tallyKeys.length) log('出现的时间标记：' + tallyKeys.map(function (k) { return k + '×' + timeTally[k]; }).join('，'));
-    log('提示：可先把「消息含」清空再跑一次，确认是关键词问题还是时间问题');
+    if (cfg.timeScope === 'date' || cfg.timeScope === 'dateAndBefore') {
+      log('结论：这 ' + rows.length + ' 个会话里没有「' + scopeLabel(cfg.timeScope, cfg.timeDates) + '」的记录' +
+        (oldestLabel ? '，列表最旧只到「' + oldestLabel + '」' : ''));
+      log('如果确定那天有聊天记录，说明列表还没加载到那么早：先确认左侧能手动滑到那一天，再点开始（脚本会同样往下滑）');
+    } else {
+      log('提示：可先把「消息含」清空再跑一次，确认是关键词问题还是时间问题');
+    }
     finish('没有符合条件的会话');
     return;
   }

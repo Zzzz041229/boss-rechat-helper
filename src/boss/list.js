@@ -147,35 +147,102 @@ function collectRows() {
   return out;
 }
 
+function isScrollable(el) {
+  if (!el || el.nodeType !== 1) return false;
+  if (el.scrollHeight <= el.clientHeight + 20) return false;
+  var st;
+  try { st = getComputedStyle(el); } catch (e) { return false; }
+  if (!/(auto|scroll|overlay)/.test(st.overflowY)) return false;
+  return true;
+}
+
 function getListContainer() {
+  state.containerFrom = '';
   if (state.cfg && state.cfg.listSelector) {
     try {
       var custom = document.querySelector(state.cfg.listSelector);
       if (custom) {
         var sc = custom;
         while (sc && sc !== document.body) {
-          var st = getComputedStyle(sc);
-          if (/(auto|scroll)/.test(st.overflowY) && sc.scrollHeight > sc.clientHeight + 20) return sc;
+          if (isScrollable(sc)) return sc;
           sc = sc.parentElement;
         }
         return custom;
       }
     } catch (e) {}
   }
+
   var rows = collectRows();
   var start = rows.length ? rows[0].el.parentElement : getListRoot();
+
+  // 1) 从第一行的父节点往上找可滚动的祖先
   var el = start;
   while (el && el !== document.body && el !== document.documentElement) {
-    var st2;
-    try { st2 = getComputedStyle(el); } catch (e) { break; }
-    if (/(auto|scroll)/.test(st2.overflowY) && el.scrollHeight > el.clientHeight + 20) return el;
+    if (isScrollable(el)) { state.containerFrom = '祖先'; return el; }
     el = el.parentElement;
   }
-  return start || null;
+
+  // 2) 用元素命中测试从会话行中心往上找（应对滚动容器不在祖先链上的情况）
+  if (rows.length) {
+    try {
+      var r = rows[0].el.getBoundingClientRect();
+      var hit = document.elementFromPoint(r.left + Math.min(60, r.width / 2), r.top + r.height / 2);
+      var h = hit;
+      while (h && h !== document.body && h !== document.documentElement) {
+        if (isScrollable(h)) { state.containerFrom = '命中测试'; return h; }
+        h = h.parentElement;
+      }
+    } catch (e) {}
+  }
+
+  // 3) 在列表根节点里找内容最高的可滚动元素
+  var root = getListRoot();
+  if (root) {
+    var best = null;
+    var bestH = 0;
+    var kids;
+    try { kids = root.querySelectorAll('*'); } catch (e) { kids = []; }
+    for (var i = 0; i < kids.length && i < 400; i++) {
+      var k = kids[i];
+      if (!isScrollable(k)) continue;
+      if (k.scrollHeight > bestH) { bestH = k.scrollHeight; best = k; }
+    }
+    if (best) { state.containerFrom = '列表内查找'; return best; }
+  }
+
+  state.containerFrom = '无（改用页面滚动）';
+  return null;
 }
 
 function atBottom(box) {
   return box.scrollTop + box.clientHeight >= box.scrollHeight - 8;
+}
+
+// 取当前滚动位置：有容器用容器，没有就用页面
+function getScrollTop(container) {
+  if (container) return container.scrollTop;
+  return window.scrollY || (document.scrollingElement ? document.scrollingElement.scrollTop : 0);
+}
+
+function getScrollMax(container) {
+  if (container) return Math.max(0, container.scrollHeight - container.clientHeight);
+  var doc = document.scrollingElement || document.documentElement;
+  return Math.max(0, doc.scrollHeight - window.innerHeight);
+}
+
+function setScrollTop(container, top) {
+  if (container) { container.scrollTop = top; return; }
+  window.scrollTo(0, top);
+}
+
+// 有些自绘滚动容器只认滚轮事件，scrollTop 赋值会被忽略
+function wheelScroll(container, dy) {
+  var target = container || getListRoot() || document.body;
+  try {
+    target.dispatchEvent(new WheelEvent('wheel', {
+      deltaY: dy, deltaMode: 0, bubbles: true, cancelable: true, view: window
+    }));
+  } catch (e) {}
 }
 
 /**
@@ -202,28 +269,59 @@ async function scanAllRows() {
     return added;
   }
 
-  if (!container) {
-    absorb();
-    return out;
-  }
+  var viewH = container ? container.clientHeight : window.innerHeight;
+  var stepPx = Math.max(220, viewH * 0.75);
+  log('扫描容器：' + (container
+    ? ('已找到（' + state.containerFrom + '），内容 ' + Math.round(container.scrollHeight) + 'px / 可视 ' + Math.round(container.clientHeight) + 'px')
+    : '未找到独立滚动列表，改用页面滚动'));
 
-  var startTop = container.scrollTop;
-  container.scrollTop = 0;
-  await sleep(260);
+  var startTop = getScrollTop(container);
+  setScrollTop(container, 0);
+  await sleep(300);
 
   var stale = 0;
-  for (var step = 0; step < 90; step++) {
+  var blind = 0;
+  var lastTop = -1;
+  for (var step = 0; step < 160; step++) {
     if (state.abort) break;
     var added = absorb();
-    if (atBottom(container)) break;
-    if (!cfg.autoScroll) break;
+    var top = getScrollTop(container);
+    var max = getScrollMax(container);
+
+    if (top >= max - 8) { log('已到列表底部（第 ' + (step + 1) + ' 屏）'); break; }
+    if (!cfg.autoScroll) { log('未开启自动下滑，只读取当前屏'); break; }
+
     stale = added ? 0 : stale + 1;
-    if (stale >= 6) break;
-    container.scrollTop = container.scrollTop + Math.max(200, container.clientHeight * 0.75);
-    await sleep(420);
+    if (stale >= 10) { log('连续 10 屏没有新会话，停止下滑'); break; }
+
+    setScrollTop(container, top + stepPx);
+    await sleep(430);
+
+    var top2 = getScrollTop(container);
+    if (Math.abs(top2 - top) < 4) {
+      // scrollTop 没生效，补发滚轮事件
+      wheelScroll(container, stepPx);
+      await sleep(430);
+      var top3 = getScrollTop(container);
+      if (Math.abs(top3 - top) < 4) {
+        blind++;
+        if (blind === 1) log('列表没有响应滚动（scrollTop 和滚轮都无效），继续按当前内容扫描');
+        if (blind >= 3) { log('无法继续下滑，已按当前内容收集'); break; }
+      } else {
+        blind = 0;
+      }
+    } else {
+      blind = 0;
+    }
+
+    if (step % 3 === 2 || added) {
+      log('扫描中：第 ' + (step + 1) + ' 屏，累计 ' + out.length + ' 个会话');
+    }
+    lastTop = top;
   }
   absorb();
-  try { container.scrollTop = startTop; } catch (e) {}
+  try { setScrollTop(container, startTop); } catch (e) {}
+  log('扫描结束：共收集 ' + out.length + ' 个会话');
   return out;
 }
 
@@ -246,11 +344,10 @@ async function findRowElement(target) {
   if (here) return here;
 
   var container = getListContainer();
-  if (container) {
-    try { container.scrollTop = 0; } catch (e) {}
-    await sleep(180);
-  }
-  for (var step = 0; step < 90; step++) {
+  var stepPx = Math.max(220, (container ? container.clientHeight : window.innerHeight) * 0.75);
+  setScrollTop(container, 0);
+  await sleep(200);
+  for (var step = 0; step < 120; step++) {
     if (state.abort) return null;
     var rows = collectRows();
     for (var i = 0; i < rows.length; i++) {
@@ -258,9 +355,15 @@ async function findRowElement(target) {
       if (target.job && rows[i].job && rows[i].job !== target.job) continue;
       return rows[i].el;
     }
-    if (!container || atBottom(container)) break;
-    container.scrollTop = container.scrollTop + Math.max(200, container.clientHeight * 0.75);
-    await sleep(380);
+    var top = getScrollTop(container);
+    if (top >= getScrollMax(container) - 8) break;
+    setScrollTop(container, top + stepPx);
+    await sleep(400);
+    if (Math.abs(getScrollTop(container) - top) < 4) {
+      wheelScroll(container, stepPx);
+      await sleep(400);
+      if (Math.abs(getScrollTop(container) - top) < 4) break;
+    }
   }
   var rows2 = collectRows();
   for (var j = 0; j < rows2.length; j++) {
